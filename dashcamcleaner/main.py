@@ -83,6 +83,7 @@ class MainWindow(QMainWindow):
         Callback for button_abort
         """
         self.blur_wrapper.abort()
+        self.ui.progress.setMaximum(100)
         self.ui.progress.setValue(0)
         self.ui.button_start.setEnabled(True)
         self.ui.button_abort.setEnabled(False)
@@ -210,6 +211,7 @@ class MainWindow(QMainWindow):
             self.setup_blurrer()
         self.ui.button_start.setEnabled(True)
         self.ui.button_abort.setEnabled(False)
+        self.ui.progress.setMaximum(100)
         self.ui.progress.setValue(0)
 
     def save(self):
