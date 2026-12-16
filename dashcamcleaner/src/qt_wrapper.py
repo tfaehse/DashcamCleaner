@@ -10,7 +10,7 @@ import cv2
 import imageio
 from more_itertools import chunked
 from PySide6.QtCore import QThread, Signal
-from src.blurrer import VideoBlurrer, blur_helper
+from src.blurrer import VideoBlurrer, blur_helper, estimate_frame_count
 
 
 class qtVideoBlurWrapper(VideoBlurrer, QThread):
@@ -66,8 +66,7 @@ class qtVideoBlurWrapper(VideoBlurrer, QThread):
             # get the height and width of each frame for future debug outputs on frame
             meta = reader.get_meta_data()
             fps = meta["fps"]
-            duration = meta["duration"]
-            length = int(duration * fps)
+            length = estimate_frame_count(fps, meta.get("duration"))
             audio_present = "audio_codec" in meta
             blur_executor = ProcessPoolExecutor(blur_workers)
 
@@ -77,7 +76,7 @@ class qtVideoBlurWrapper(VideoBlurrer, QThread):
             ) as writer:
 
                 # update GUI's progress bar on its maximum frames
-                self.setMaximum.emit(length)
+                self.setMaximum.emit(length or 0)
                 current_frame = 0
 
                 for batch_index, frame_batch in enumerate(chunked(reader, batch_size)):
@@ -97,7 +96,10 @@ class qtVideoBlurWrapper(VideoBlurrer, QThread):
                     for frame_blurred in blur_executor.map(blur_helper, args):
                         frame_blurred_rgb = cv2.cvtColor(frame_blurred, cv2.COLOR_BGR2RGB)
                         writer.append_data(frame_blurred_rgb)
-                    current_frame += batch_size
+                    current_frame += len(frame_batch)
+                    if length is not None and current_frame > length:
+                        length = None
+                        self.setMaximum.emit(0)
                     self.updateProgress.emit(current_frame)
                     self.status.emit("Getting frames...")
 
@@ -108,6 +110,8 @@ class qtVideoBlurWrapper(VideoBlurrer, QThread):
         if self._abort:
             self._abort = False
             return
+        self.setMaximum.emit(current_frame)
+        self.updateProgress.emit(current_frame)
 
         # copy over audio stream from original video to edited video
         if is_installed("ffmpeg"):

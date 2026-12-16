@@ -2,9 +2,10 @@ import multiprocessing as mp
 import os
 import subprocess
 from concurrent.futures import ProcessPoolExecutor
+from math import isfinite
 from pathlib import Path
 from shutil import which
-from typing import Dict, List, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 import cv2
 import imageio
@@ -16,6 +17,13 @@ from src.bounds import Bounds
 from src.detection import Detection
 from tqdm import tqdm
 from ultralytics import YOLO
+
+
+def estimate_frame_count(fps: float, duration: Optional[float]) -> Optional[int]:
+    estimate = (duration or 0) * fps
+    if not isfinite(estimate) or estimate <= 0:
+        return None
+    return int(estimate) or None
 
 
 class VideoBlurrer:
@@ -79,17 +87,15 @@ class VideoBlurrer:
             # get the height and width of each frame for future debug outputs on frame
             meta = reader.get_meta_data()
             fps = meta["fps"]
-            duration = meta["duration"]
-            length = int(duration * fps)
+            length = estimate_frame_count(fps, meta.get("duration"))
             audio_present = "audio_codec" in meta
             blur_executor = ProcessPoolExecutor(blur_workers)
 
-            # save the video to a file
-            with imageio.get_writer(
-                temp_output, codec="libx264", fps=fps, quality=quality, macro_block_size=None
-            ) as writer:
-
-                with tqdm(total=length, desc="Processing video", unit="frames", dynamic_ncols=True) as progress_bar:
+            with tqdm(total=length, desc="Processing video", unit="frames", dynamic_ncols=True) as progress_bar:
+                # save the video to a file
+                with imageio.get_writer(
+                    temp_output, codec="libx264", fps=fps, quality=quality, macro_block_size=None
+                ) as writer:
                     for batch_index, frame_batch in enumerate(chunked(reader, batch_size)):
                         frame_buffer = [cv2.cvtColor(frame_read, cv2.COLOR_BGR2RGB) for frame_read in frame_batch]
                         for index, detection in enumerate(self.detect_identifiable_information(frame_buffer)):
@@ -102,6 +108,7 @@ class VideoBlurrer:
                             frame_blurred_rgb = cv2.cvtColor(frame_blurred, cv2.COLOR_BGR2RGB)
                             writer.append_data(frame_blurred_rgb)
                         progress_bar.update(len(frame_batch))
+                progress_bar.total = progress_bar.n
 
         # write out detections in yolo format
         if self.parameters["export_json"]:
