@@ -146,7 +146,7 @@ optional arguments:
         
     -q [1.0, 10.0]  (Default: 10)
     --quality [1.0, 10.0]
-        Quality of the resulting video. higher = better. Conversion to crf: ⌊(1-q/10)*51⌋.
+        Output video quality. The default of 10 is lossless (CRF 0). If playback freezes, try --quality 7 for smaller files. CRF is calculated as ⌊(1-q/10)*51⌋.
         
     -fe [0, 99]  (Default: 5)
     --feather_edges [0, 99]

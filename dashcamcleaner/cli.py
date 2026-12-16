@@ -198,7 +198,11 @@ Not recommended for CPU usage.""",
         "-q",
         "--quality",
         required=False,
-        help="""Quality of the resulting video. higher = better. Conversion to crf: ⌊(1-q/10)*51⌋.""",
+        help=(
+            "Output video quality. The default of 10 is lossless (CRF 0). "
+            "If playback freezes, try --quality 7 for smaller files. "
+            "CRF is calculated as ⌊(1-q/10)*51⌋."
+        ),
         type=float,
         choices=[round(x / 10, ndigits=2) for x in range(10, 101)],
         metavar="[1.0, 10.0]",
