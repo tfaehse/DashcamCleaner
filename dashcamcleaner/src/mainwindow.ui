@@ -240,6 +240,13 @@
        </widget>
       </item>
       <item>
+       <widget class="QCheckBox" name="check_no_faces">
+        <property name="text">
+         <string>No faces</string>
+        </property>
+       </widget>
+      </item>
+      <item>
        <spacer name="horizontalSpacer">
         <property name="orientation">
          <enum>Qt::Horizontal</enum>
