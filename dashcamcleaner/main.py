@@ -4,8 +4,9 @@ import re
 import sys
 import time
 from pathlib import Path
+from platform import mac_ver
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QLibraryInfo, QSettings, Qt, QVersionNumber
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -20,6 +21,30 @@ from PySide6.QtWidgets import (
 )
 from src.qt_wrapper import qtVideoBlurWrapper
 from src.ui_mainwindow import Ui_MainWindow
+
+
+def _show_message(message):
+    # Native message boxes can crash on macOS 27 with Qt versions before 6.12.
+    needs_workaround = (
+        sys.platform == "darwin"
+        and mac_ver()[0].partition(".")[0] == "27"
+        and QLibraryInfo.version() < QVersionNumber(6, 12, 0)
+    )
+    # The per-dialog option was added in Qt 6.6.
+    legacy_workaround = needs_workaround and not hasattr(QMessageBox, "setOption")
+    no_native_dialogs = Qt.ApplicationAttribute.AA_DontUseNativeDialogs
+    restore_attribute = legacy_workaround and not QApplication.testAttribute(no_native_dialogs)
+    if restore_attribute:
+        QApplication.setAttribute(no_native_dialogs)
+    try:
+        msg_box = QMessageBox()
+        if needs_workaround and not legacy_workaround:
+            msg_box.setOption(QMessageBox.Option.DontUseNativeDialog)
+        msg_box.setText(message)
+        msg_box.exec()
+    finally:
+        if restore_attribute:
+            QApplication.setAttribute(no_native_dialogs, False)
 
 
 class MainWindow(QMainWindow):
@@ -62,9 +87,7 @@ class MainWindow(QMainWindow):
         blur_wrapper.finished.connect(self.blur_wrapper_finished)
         blur_wrapper.alert.connect(self.blur_wrapper_alert)
         blur_wrapper.status.connect(self.blur_wrapper_status)
-        msg_box = QMessageBox()
-        msg_box.setText(f"Successfully loaded {weights_name}.pt")
-        msg_box.exec()
+        _show_message(f"Successfully loaded {weights_name}.pt")
         return blur_wrapper
 
     def blur_wrapper_status(self, message: str):
@@ -75,9 +98,7 @@ class MainWindow(QMainWindow):
         Display blurrer messages in the GUI
         :param message: Message to be displayed
         """
-        msg_box = QMessageBox()
-        msg_box.setText(message)
-        msg_box.exec()
+        _show_message(message)
 
     def button_abort_clicked(self):
         """
@@ -206,14 +227,13 @@ class MainWindow(QMainWindow):
         """
         Create a new blurrer, setup UI and notify the user
         """
-        msg_box = QMessageBox()
         if self.blur_wrapper and self.blur_wrapper.result["success"]:
             minutes = int(self.blur_wrapper.result["elapsed_time"] // 60)
             seconds = round(self.blur_wrapper.result["elapsed_time"] % 60)
-            msg_box.setText(f"Video blurred successfully in {minutes} minutes and {seconds} seconds.")
+            message = f"Video blurred successfully in {minutes} minutes and {seconds} seconds."
         else:
-            msg_box.setText("Blurring resulted in errors.")
-        msg_box.exec()
+            message = "Blurring resulted in errors."
+        _show_message(message)
         if not self.blur_wrapper:
             self.setup_blurrer()
         self.ui.button_start.setEnabled(True)
