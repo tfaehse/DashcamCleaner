@@ -83,6 +83,17 @@ Since OpenCV does not care about audio channels, ffmpeg is used to combine the e
    pip install -r requirements.txt
    ```
 4. Install ffmpeg binaries (release essentials is enough) and create an environment variable "FFMPEG_BINARY" that points to the ffmpeg.exe binary.
+
+### Check GPU availability
+
+DashcamCleaner has no GPU switch in the GUI or CLI. When the detector starts, it prints the device name or `Using CPU.` in the terminal. Run this check in the same Python environment you use to start DashcamCleaner.
+
+```sh
+python -c "import torch; print(torch.cuda.get_device_name() if torch.cuda.is_available() else 'CPU')"
+```
+
+If the command prints `CPU`, check that your driver and [PyTorch installation](https://pytorch.org/get-started/locally/) support your GPU and operating system. For AMD cards, [PyTorch builds with ROCm](https://docs.pytorch.org/docs/stable/notes/hip.html) use the same `torch.cuda` check.
+
 <!-- USAGE EXAMPLES -->
 ## Usage
 On first launch, the YOLOv8 model is automatically downloaded and fused with the custom weights for face and plate detection from this repo.
