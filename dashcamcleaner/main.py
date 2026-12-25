@@ -33,14 +33,14 @@ class MainWindow(QMainWindow):
         super(MainWindow, self).__init__()
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
-        self.restore()
         self.load_weights_options()
+        self.restore()
         self.blur_wrapper = self.setup_blurrer()
         self.ui.button_source.clicked.connect(self.button_source_clicked)
         self.ui.button_start.clicked.connect(self.button_start_clicked)
         self.ui.button_target.clicked.connect(self.button_target_clicked)
         self.ui.button_abort.clicked.connect(self.button_abort_clicked)
-        self.ui.combo_box_weights.currentIndexChanged.connect(self.setup_blurrer)
+        self.ui.combo_box_weights.currentIndexChanged.connect(self.weights_changed)
 
     def load_weights_options(self):
         self.ui.combo_box_weights.clear()
@@ -66,6 +66,12 @@ class MainWindow(QMainWindow):
         msg_box.setText(f"Successfully loaded {weights_name}.pt")
         msg_box.exec()
         return blur_wrapper
+
+    def weights_changed(self):
+        """
+        Callback for combo_box_weights
+        """
+        self.blur_wrapper = self.setup_blurrer()
 
     def blur_wrapper_status(self, message: str):
         self.ui.label_status.setText(message)
@@ -131,6 +137,8 @@ class MainWindow(QMainWindow):
 
         self.ui.button_abort.setEnabled(True)
         self.ui.button_start.setEnabled(False)
+        # a new selection replaces the blurrer thread, which must not run then
+        self.ui.combo_box_weights.setEnabled(False)
 
         # set up parameters
         parameters = self.aggregate_parameters()
@@ -195,11 +203,8 @@ class MainWindow(QMainWindow):
                 value = self.settings.value(name)
                 if value:
                     index = obj.findText(value)
-                    if index == -1:
-                        obj.insertItems(0, [value])
-                        index = obj.findText(value)
-                        obj.setCurrentIndex(index)
-                    else:
+                    # keep the first entry if the saved weights file no longer exists
+                    if index != -1:
                         obj.setCurrentIndex(index)
 
     def blur_wrapper_finished(self):
@@ -218,6 +223,7 @@ class MainWindow(QMainWindow):
             self.setup_blurrer()
         self.ui.button_start.setEnabled(True)
         self.ui.button_abort.setEnabled(False)
+        self.ui.combo_box_weights.setEnabled(True)
         self.ui.progress.setMaximum(100)
         self.ui.progress.setValue(0)
 
