@@ -124,7 +124,7 @@ class qtVideoBlurWrapper(VideoBlurrer, QThread):
                 )
                 return
         if audio_present:
-            subprocess.run(
+            ffmpeg = subprocess.run(
                 [
                     ffmpeg_exe,
                     "-y",
@@ -143,6 +143,9 @@ class qtVideoBlurWrapper(VideoBlurrer, QThread):
                 ],
                 stdout=subprocess.DEVNULL,
             )
+            if ffmpeg.returncode != 0:
+                self.alert.emit(f"FFMPEG could not add the audio. The blurred video without audio is {temp_output}")
+                return
             # delete temporary output that had no audio track
             try:
                 os.remove(temp_output)

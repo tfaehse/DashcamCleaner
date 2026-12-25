@@ -127,7 +127,7 @@ class VideoBlurrer:
                 return
 
         if audio_present:
-            subprocess.run(
+            ffmpeg = subprocess.run(
                 [
                     ffmpeg_exe,
                     "-y",
@@ -146,6 +146,8 @@ class VideoBlurrer:
                 ],
                 stdout=subprocess.DEVNULL,
             )
+            if ffmpeg.returncode != 0:
+                raise RuntimeError(f"FFMPEG could not add the audio. The blurred video without audio is {temp_output}")
             # delete temporary output that had no audio track
             try:
                 os.remove(temp_output)
